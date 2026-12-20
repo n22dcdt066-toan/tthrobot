@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:macro name="astra_camera" params="*origin">
+    <link name="camera_link">
+      <visual>
+        <origin xyz="-0.020 0 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.040 0.165 0.040"/>
+        </geometry>
+        <material name="astra_black">
+          <color rgba="0.15 0.15 0.15 1.0"/>
+        </material>
+      </visual>
+
+      <collision>
+        <origin xyz="-0.020 0 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="0.040 0.165 0.040"/>
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="camera_to_base_link" type="fixed">
+      <parent link="base_link"/>
+      <child link="camera_link"/>
+      <xacro:insert_block name="origin"/>
+    </joint>
+  </xacro:macro>
+</robot>

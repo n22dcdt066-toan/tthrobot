@@ -1,0 +1,11 @@
+# Python / ROS 2
+__pycache__/
+*.pyc
+build/
+install/
+log/
+COLCON_IGNORE
+
+# STM32CubeIDE build outputs
+stm32h5/Debug/
+stm32h5/Release/

@@ -1,0 +1,87 @@
+services:
+  build:
+    image: tthrobot:${BASE_IMAGE}
+    build:
+      context: ../
+      dockerfile: docker/Dockerfile
+      args:
+        - HOST_UID=${HOST_UID:-1000}
+        - HOST_GID=${HOST_GID:-1000}
+        - DOCKER_ROS_DISTRO=${DOCKER_ROS_DISTRO:-jazzy}
+        - ROBOT_BASE=${ROBOT_BASE}
+        - LASER_SENSOR=${LASER_SENSOR}
+        - DEPTH_SENSOR=${DEPTH_SENSOR}
+      target: final
+
+  base:
+    image: tthrobot:${BASE_IMAGE}
+    stdin_open: true
+    tty: true
+    network_mode: host
+    ipc: host
+    privileged: true
+    group_add:
+      - dialout
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID}
+      - TTHROBOT_BASE=${ROBOT_BASE}
+      - TTHROBOT_LASER_SENSOR=${LASER_SENSOR}
+      - TTHROBOT_DEPTH_SENSOR=${DEPTH_SENSOR}
+    volumes:
+      - ../tthrobot_navigation/maps:/home/ros/tthrobot_ws/src/tthrobot/tthrobot_navigation/maps:rw
+      - ../tthrobot_navigation/config:/home/ros/tthrobot_ws/install/tthrobot_navigation/share/tthrobot_navigation/config:rw
+      - ../tthrobot_navigation/launch:/home/ros/tthrobot_ws/install/tthrobot_navigation/share/tthrobot_navigation/launch:rw
+      - ../tthrobot_bringup/scripts:/home/ros/tthrobot_ws/install/tthrobot_bringup/lib/tthrobot_bringup:rw
+      - ../tthrobot_bringup/launch:/home/ros/tthrobot_ws/install/tthrobot_bringup/share/tthrobot_bringup/launch:rw
+      - ../tthrobot_bringup/fire_rknn:/home/ros/tthrobot_ws/install/tthrobot_bringup/share/tthrobot_bringup/fire_rknn:ro
+      - ../tthrobot_base/config:/home/ros/tthrobot_ws/install/tthrobot_base/share/tthrobot_base/config:rw
+      - ../tthrobot_description/urdf:/home/ros/tthrobot_ws/install/tthrobot_description/share/tthrobot_description/urdf:rw
+      - /dev:/dev
+
+  dev:
+    container_name: dev
+    extends: base
+    command: sleep infinity
+    volumes:
+      - ../.:/home/ros/tthrobot_ws/src/tthrobot
+
+  bringup:
+    container_name: bringup
+    extends: base
+    command: >
+      ros2 launch tthrobot_bringup bringup.launch.py
+      odom_topic:=${ODOM_TOPIC}
+      base_serial_port:=${BASE_SERIAL_PORT}
+
+  slam:
+    container_name: slam
+    extends: base
+    command: >
+      ros2 launch tthrobot_navigation slam.launch.py
+
+  navigate:
+    container_name: navigate
+    extends: base
+    command: >
+      ros2 launch tthrobot_navigation navigation.launch.py
+      map:=/home/ros/tthrobot_ws/src/tthrobot/tthrobot_navigation/maps/${MAP:-map}.yaml
+
+  save-map:
+    container_name: save-map
+    extends: base
+    command: >
+      ros2 run nav2_map_server map_saver_cli
+      -f /home/ros/tthrobot_ws/src/tthrobot/tthrobot_navigation/maps/map
+      --fmt png
+      --ros-args -p save_map_timeout:=10000.
+
+  foxglove:
+    container_name: foxglove
+    extends: base
+    command: ros2 launch foxglove_bridge foxglove_bridge_launch.xml port:=8765
+
+  fire_detector:
+    container_name: fire_detector
+    extends: base
+    command: >
+      ros2 launch tthrobot_bringup fire_detector.launch.py
